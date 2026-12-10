@@ -3,7 +3,7 @@ import { RobotScene, W, H } from './scene.js';
 import { createUi } from './ui.js';
 import { safeStorage } from './storage.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 async function fontsReady() {
   try {

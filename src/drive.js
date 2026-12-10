@@ -12,7 +12,7 @@ export const DRIVE = {
   reverseTol: 0.5,    // rad from straight behind: back up instead
   homeDelay: 1.2,     // s idle before he turns back to face the player
   trackHalf: 0.2,     // half distance between tracks (room units) -> track speed while spinning
-  bounds: { x: 0.6, zMin: 0.05, zMax: 0.95 },
+  bounds: { x: 0.45, zMin: 0.05, zMax: 0.9 },
   arrive: 0.05,
 };
 
@@ -45,8 +45,8 @@ export function step(d, input, dt, { allowed = true } = {}) {
   }
   const mag = Math.min(1, Math.hypot(ix, iy));
   let v = 0, w = 0, mode = 'stop';
-  if (!allowed) { s.target = null; }
-  else if (mag >= 0.2) {
+  if (!allowed) { s.target = null; } // flat or docked: no travel, but he may still turn back to face you
+  if (allowed && mag >= 0.2) {
     s.idle = 0;
     const want = headingOf(ix, iy);
     const diff = wrap(want - s.h);

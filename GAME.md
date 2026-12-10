@@ -13,7 +13,7 @@ Objectif : figer look, expressions, voix et réactions avant l'impression du rob
 - Clavier : flèches / WASD / ZQSD pour rouler, 1-4 pour les boutons, M = son. Manette : stick gauche.
 - Son : actif après le premier toucher. Bouton son en haut à droite (mémorisé).
 
-## État (v1.0.0)
+## État (v1.0.1)
 - 3 besoins (bouffe, énergie, plaisir) qui baissent avec le temps, rattrapage hors ligne plafonné (8 h, jamais sous 12). Rouler coûte de l'énergie ; sous 4 il refuse de rouler.
 - 7 émotions : calme, content, triste, curieux, endormi, agacé, surpris.
 - Gestes des bras : saluer, applaudir, manger, hausser les épaules.

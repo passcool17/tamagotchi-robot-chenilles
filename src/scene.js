@@ -99,13 +99,13 @@ export class RobotScene extends Phaser.Scene {
   drawDock(now) {
     const g = this.dockG; g.clear();
     const on = this.state.charging;
-    g.fillStyle(0x0b0f15, 1); g.fillRoundedRect(40, FLOOR_BACK - 70, 70, 76, 10);
-    g.fillStyle(on ? COL.teal : COL.tealLo, on ? 0.6 + 0.4 * Math.sin(now / 300) : 1); g.fillRoundedRect(52, FLOOR_BACK - 58, 46, 10, 4);
-    g.fillStyle(COL.orange, 1); g.fillRect(60, FLOOR_BACK - 36, 30, 6);
+    g.fillStyle(0x0b0f15, 1); g.fillRoundedRect(70, FLOOR_BACK - 70, 70, 76, 10);
+    g.fillStyle(on ? COL.teal : COL.tealLo, on ? 0.6 + 0.4 * Math.sin(now / 300) : 1); g.fillRoundedRect(82, FLOOR_BACK - 58, 46, 10, 4);
+    g.fillStyle(COL.orange, 1); g.fillRect(90, FLOOR_BACK - 36, 30, 6);
     if (on) { // cable from the dock to his back
       const rx = screenX(this.drive.x, this.drive.z), ry = groundY(this.drive.z) - 80 * scaleAt(this.drive.z);
-      g.lineStyle(5, 0x0b0f15, 1); g.beginPath(); g.moveTo(75, FLOOR_BACK);
-      for (let i = 1; i <= 12; i++) { const u = i / 12; g.lineTo(75 + (rx - 75) * u, FLOOR_BACK + (ry - FLOOR_BACK) * u + Math.sin(u * Math.PI) * 60); }
+      g.lineStyle(5, 0x0b0f15, 1); g.beginPath(); g.moveTo(105, FLOOR_BACK);
+      for (let i = 1; i <= 12; i++) { const u = i / 12; g.lineTo(105 + (rx - 105) * u, FLOOR_BACK + (ry - FLOOR_BACK) * u + Math.sin(u * Math.PI) * 60); }
       g.strokePath();
     }
   }

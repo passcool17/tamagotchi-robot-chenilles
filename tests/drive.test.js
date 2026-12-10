@@ -76,3 +76,11 @@ test('not allowed (flat battery): no motion', () => {
   const d = run(createDrive(), DOWN, 1, { allowed: false });
   assert.equal(d.z, createDrive().z);
 });
+
+test('docked mid-turn: no travel, but he still turns back to face the player', () => {
+  let d = run(createDrive(), LEFT, 0.3);
+  const pos = { x: d.x, z: d.z };
+  d = run(d, NONE, 4, { allowed: false });
+  assert.ok(Math.abs(wrap(d.h)) < 0.03);
+  assert.equal(d.x, pos.x); assert.equal(d.z, pos.z);
+});

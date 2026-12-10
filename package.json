@@ -1,6 +1,6 @@
 {
   "name": "tamagotchi-robot-chenilles",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Tracky (working title) - tracked robot pet, Phaser 3 web game.",
