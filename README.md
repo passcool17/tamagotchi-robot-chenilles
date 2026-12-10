@@ -26,6 +26,8 @@ Puis ouvrir http://localhost:8080/. Tests : `npm test` (Node 20+, aucune dépend
 | `src/ui.js` | jauges, boutons, pad, bulle de texte (DOM) |
 | `src/audio.js` | voix robot et bruitages synthétisés (WebAudio) |
 | `src/strings.js` | tous les textes, anglais puis français, mêmes clés |
+| `src/voice.js` | voix enregistrées `assets/voice/<lang>/<key>.mp3` + repli bips (manifeste) |
+| `scripts/import-voice.sh` | copie les voix de Voix et réécrit le manifeste |
 | `sw.js` | service worker versionné `trk-<version>` |
 
 Licence : MIT (code). Voir GAME.md pour les ressources.

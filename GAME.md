@@ -13,7 +13,7 @@ Objectif : figer look, expressions, voix et réactions avant l'impression du rob
 - Clavier : flèches / WASD / ZQSD pour rouler, 1-4 pour les boutons, M = son. Manette : stick gauche.
 - Son : actif après le premier toucher. Bouton son en haut à droite (mémorisé).
 
-## État (v1.0.1)
+## État (v1.0.2)
 - 3 besoins (bouffe, énergie, plaisir) qui baissent avec le temps, rattrapage hors ligne plafonné (8 h, jamais sous 12). Rouler coûte de l'énergie ; sous 4 il refuse de rouler.
 - 7 émotions : calme, content, triste, curieux, endormi, agacé, surpris.
 - Gestes des bras : saluer, applaudir, manger, hausser les épaules.
@@ -29,6 +29,17 @@ Objectif : figer look, expressions, voix et réactions avant l'impression du rob
 | Rubik, Chakra Petch, JetBrains Mono | Google Fonts | SIL OFL 1.1 (`fonts/OFL-ChakraPetch-JetBrainsMono.txt`) |
 | Robot, pièce, icônes | dessinés en code (Phaser Graphics, SVG, PIL) | MIT (ce dépôt) |
 | Voix et bruitages | synthétisés en WebAudio, aucune réplique de film | MIT (ce dépôt) |
+
+## Voix enregistrées (v1.0.2)
+- Lecteur : `src/voice.js`. Fichiers : `assets/voice/<lang>/<key>.mp3` (lang = `fr` ou `en`). `assets/voice/manifest.json` liste les fichiers présents ; un fichier absent n'est jamais demandé (pas de 404). Absent ou en erreur → bips synthétisés (`src/audio.js`).
+- Règles : rien avant le premier geste ; une seule voix à la fois, la dernière gagne ; respecte le bouton son ; délai de 8 s pour `drive`, 3 s pour `bump`, 6 s pour `curious`.
+- Clés (19) et événement : `hello` premier geste · `eat` Nourrir réussi · `full` Nourrir refusé (plein) · `play` Jouer réussi · `tired` Jouer refusé (batterie) · `charge_start` Recharger · `wake` Débrancher · `charge_full` batterie pleine toute seule · `surprised` toucher le robot · `curious` toucher le sol · `low_battery` besoin d'énergie ou rouler refusé · `hungry` besoin de bouffe · `bored` besoin de plaisir · `happy` `sad` `annoyed` `sleepy` bouton Humeur (aperçu) · `drive` début de roulement · `bump` mur.
+- Déposer les fichiers : mettre le dossier de Voix (`/workspace/games/tamagotchi-robot-chenilles-voice/{fr,en}/<key>.mp3`), puis
+```bash
+scripts/import-voice.sh
+```
+  Le script copie les mp3, réécrit le manifeste et dit ce qui manque. Ensuite monter la version (src/main.js, sw.js) et publier.
+- État : 0/19 fichiers reçus le 9 déc. 2026 → tout est en bips de secours. Testé avec 2 fichiers factices (tonalités) : lecture enregistrée OK, repli OK, console propre ; fichiers factices retirés.
 
 ## Prochaines idées
 - Nom final choisi par Pascal (titre de travail : Tracky).

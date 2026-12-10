@@ -17,7 +17,7 @@ export const semis = (n) => BASE_HZ * Math.pow(2, n / 12);
 
 export function createAudio({ muted = false } = {}) {
   let ctx = null, master = null, sfx = null, motor = null, motorGain = null, motorFilter = null;
-  let isMuted = muted, speakUntil = 0;
+  let isMuted = muted, speakUntil = 0, voiceGain = null, recStart = 0, recEnd = 0;
 
   function ensure() {
     if (ctx) return ctx;
@@ -26,6 +26,7 @@ export function createAudio({ muted = false } = {}) {
     try { ctx = new AC(); } catch { return null; }
     master = ctx.createGain(); master.gain.value = isMuted ? 0 : 0.8; master.connect(ctx.destination);
     sfx = ctx.createGain(); sfx.gain.value = 0.5; sfx.connect(master);
+    voiceGain = ctx.createGain(); voiceGain.gain.value = 1; voiceGain.connect(master);
     // track motor hum: two detuned saws through a low-pass, gain follows track speed
     motorGain = ctx.createGain(); motorGain.gain.value = 0;
     motorFilter = ctx.createBiquadFilter(); motorFilter.type = 'lowpass'; motorFilter.frequency.value = 420;
@@ -88,9 +89,15 @@ export function createAudio({ muted = false } = {}) {
     isMuted = !!m;
     if (master) master.gain.setTargetAtTime(isMuted ? 0 : 0.8, ctx.currentTime, 0.02);
   }
+
+  // recorded line: the chest grille pulses for its duration
+  function setRecordedLevel(start, durMs) { recStart = start; recEnd = start + durMs; }
   const level = () => {
-    const left = speakUntil - performance.now();
-    return left > 0 ? 0.55 + 0.45 * Math.abs(Math.sin(performance.now() / 55)) : 0;
+    const now = performance.now();
+    const rec = now >= recStart && now < recEnd;
+    const left = speakUntil - now;
+    return (rec || left > 0) ? 0.55 + 0.45 * Math.abs(Math.sin(now / 55)) : 0;
   };
-  return { unlock, say, play, setMotor, setMuted, level, get muted() { return isMuted; }, get ready() { return !!ctx && ctx.state === 'running'; } };
+  return { unlock, say, play, setMotor, setMuted, setRecordedLevel, level, ctx: () => ctx, voiceBus: () => voiceGain,
+    get muted() { return isMuted; }, get ready() { return !!ctx && ctx.state === 'running'; } };
 }

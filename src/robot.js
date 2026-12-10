@@ -5,7 +5,7 @@
 
 export const COL = {
   graphite: 0x2b3038, graphiteHi: 0x434b57, metal: 0x8f99a7, metalHi: 0xc9d1db,
-  orange: 0xff8a1f, orangeHi: 0xffb766, orangeLo: 0xb85a10, rubber: 0x15171b, rubberHi: 0x2a2e35,
+  orange: 0xff8a1f, orangeHi: 0xffb766, orangeLo: 0xb85a10, rubber: 0x3a414c, rubberHi: 0x14171c, treadEdge: 0x6b7583,
   teal: 0x3ff0d2, tealLo: 0x0d4f47, glass: 0x061518, shadow: 0x000000, red: 0xff4a3d,
 };
 const VIEW = { y: 0.32, z: 0.95 };            // looking slightly down at the floor
@@ -64,15 +64,16 @@ export function createRobot(scene) {
       const sideOut = vis(out, 0, 0) > 0.01, sideIn = vis(-out, 0, 0) > 0.01;
       if (sideIn) poly(g, TREAD.map(([z, y]) => P(xi, y, z)), shade(COL.graphite, lit(-out, 0, 0)));
       faces.forEach((f) => poly(g, f.pts, shade(COL.rubber, lit(...f.n) * 1.4)));
-      // moving links: a line across the band every LINK units, offset by the track phase
+      // moving links: a dark gap + a light rib across the band every LINK units, offset by the track phase
       const shown = new Set(faces.map((f) => f.i));
-      g.lineStyle(Math.max(1.5, S * 0.022), COL.rubberHi, 1);
       const off = ((tr.phase % LINK) + LINK) % LINK;
-      for (let u = off; u < PERIM; u += LINK) {
+      for (const [pass, shift] of [[0, 0], [1, LINK * 0.28]]) {
+      g.lineStyle(Math.max(1.2, S * (pass ? 0.014 : 0.02)), pass ? COL.treadEdge : COL.rubberHi, pass ? 0.85 : 1);
+      for (let u = off + shift; u < PERIM + LINK; u += LINK) {
         let acc = 0;
         for (let i = 0; i < 4; i++) {
           const sg = SEG[i];
-          if (u < acc + sg.len) {
+          if (u < PERIM && u < acc + sg.len) {
             if (shown.has(i)) {
               const k = (u - acc) / sg.len, z = sg.p[0] + (sg.q[0] - sg.p[0]) * k, y = sg.p[1] + (sg.q[1] - sg.p[1]) * k;
               const a = P(xi, y, z), b = P(xo, y, z);
@@ -82,6 +83,21 @@ export function createRobot(scene) {
           }
           acc += sg.len;
         }
+      }
+      }
+      // road wheels seen from the front / back: the end sprocket shows through the band
+      const zEnd = c >= 0 ? SEG[3] : SEG[1];
+      if (vis(0, 0, c >= 0 ? 1 : -1) > 0.15) {
+        const zc = (zEnd.p[0] + zEnd.q[0]) / 2, yc = (zEnd.p[1] + zEnd.q[1]) / 2;
+        const xc = (xi + xo) / 2, half = Math.abs(xo - xi) / 2;
+        const k = lit(0, 0, c >= 0 ? 1 : -1);
+        const disc = (r, col, n = 16, rot = 0) => { const pts = []; for (let i = 0; i < n; i++) { const a = rot + (i / n) * Math.PI * 2; pts.push(P(xc + Math.cos(a) * r, yc + Math.sin(a) * r * 0.95, zc + (c >= 0 ? 0.01 : -0.01))); } poly(g, pts, col); return pts; };
+        disc(half * 0.95, shade(COL.rubberHi, 1.2));
+        g.lineStyle(Math.max(1.5, S * 0.02), shade(COL.metal, k), 1); g.strokePoints(disc(half * 0.72, shade(COL.graphiteHi, k)), true);
+        const rot = -tr.phase / 0.2;
+        g.lineStyle(Math.max(1.2, S * 0.016), shade(COL.metal, k), 1);
+        for (let j = 0; j < 4; j++) { const a = rot + j * Math.PI / 2; const e = P(xc + Math.cos(a) * half * 0.66, yc + Math.sin(a) * half * 0.64, zc + (c >= 0 ? 0.012 : -0.012)), m = P(xc, yc, zc + (c >= 0 ? 0.012 : -0.012)); g.lineBetween(m.x, m.y, e.x, e.y); }
+        const hub = P(xc, yc, zc + (c >= 0 ? 0.014 : -0.014)); g.fillStyle(shade(COL.orange, k), 1); g.fillCircle(hub.x, hub.y, S * 0.03);
       }
       if (sideOut) {
         const k = lit(out, 0, 0);
@@ -172,16 +188,32 @@ export function createRobot(scene) {
       const e = { x: p.x + Math.sin(phi) * side * L1, y: p.y + Math.cos(phi) * L1 };
       const phi2 = phi + pose.bend * 1.7;
       const w = { x: e.x + Math.sin(phi2) * side * L2 * 0.92 - side * pose.bend * S * 0.06, y: e.y + Math.cos(phi2) * L2 };
-      g.lineStyle(S * 0.1, COL.graphite, 1); g.lineBetween(p.x, p.y, e.x, e.y);
-      g.lineStyle(S * 0.04, COL.metal, 1); g.lineBetween(p.x, p.y, e.x, e.y);
-      g.lineStyle(S * 0.085, COL.graphiteHi, 1); g.lineBetween(e.x, e.y, w.x, w.y);
-      g.fillStyle(COL.orange, 1); g.fillCircle(p.x, p.y, S * 0.08); g.fillCircle(e.x, e.y, S * 0.06);
-      g.fillStyle(COL.orangeLo, 1); g.fillCircle(e.x, e.y, S * 0.025);
-      // two-finger gripper, opens a little with the bend
+      // v1.0.2: thicker arms, dark outline + shaded core + highlight, so they read on the S20
+      const seg = (a, b, wdt, core) => {
+        g.lineStyle(wdt + S * 0.035, 0x0b0d11, 1); g.lineBetween(a.x, a.y, b.x, b.y);
+        g.lineStyle(wdt, core, 1); g.lineBetween(a.x, a.y, b.x, b.y);
+        const nx = -(b.y - a.y), ny = b.x - a.x, l = Math.hypot(nx, ny) || 1;
+        g.lineStyle(wdt * 0.28, COL.metalHi, 0.55); g.lineBetween(a.x + nx / l * wdt * 0.25, a.y + ny / l * wdt * 0.25, b.x + nx / l * wdt * 0.25, b.y + ny / l * wdt * 0.25);
+      };
+      const joint = (q, r, col) => {
+        g.fillStyle(0x0b0d11, 1); g.fillCircle(q.x, q.y, r + S * 0.018);
+        g.fillStyle(col, 1); g.fillCircle(q.x, q.y, r);
+        g.fillStyle(COL.orangeHi, 0.8); g.fillCircle(q.x - r * 0.3, q.y - r * 0.3, r * 0.35);
+      };
+      seg(p, e, S * 0.15, COL.graphiteHi);
+      seg(e, w, S * 0.125, COL.metal);
+      joint(p, S * 0.11, COL.orange);
+      joint(e, S * 0.085, COL.orange);
+      // hand: a chunky palm plus a two-finger gripper, opens a little with the bend
       const ang = Math.atan2(w.y - e.y, w.x - e.x), open = 0.35 + 0.3 * (1 - pose.bend);
-      g.lineStyle(S * 0.04, COL.metalHi, 1);
-      [-1, 1].forEach((f) => { const a = ang + f * open; g.lineBetween(w.x, w.y, w.x + Math.cos(a) * S * 0.13, w.y + Math.sin(a) * S * 0.13); });
-      g.fillStyle(COL.graphite, 1); g.fillCircle(w.x, w.y, S * 0.05);
+      [-1, 1].forEach((f) => {
+        const a = ang + f * open, tip = { x: w.x + Math.cos(a) * S * 0.17, y: w.y + Math.sin(a) * S * 0.17 };
+        const mid = { x: w.x + Math.cos(a) * S * 0.09, y: w.y + Math.sin(a) * S * 0.09 };
+        const tip2 = { x: tip.x + Math.cos(ang) * S * 0.04, y: tip.y + Math.sin(ang) * S * 0.04 };
+        g.lineStyle(S * 0.075, 0x0b0d11, 1); g.lineBetween(mid.x, mid.y, tip.x, tip.y); g.lineBetween(tip.x, tip.y, tip2.x, tip2.y);
+        g.lineStyle(S * 0.045, COL.metalHi, 1); g.lineBetween(mid.x, mid.y, tip.x, tip.y); g.lineBetween(tip.x, tip.y, tip2.x, tip2.y);
+      });
+      joint(w, S * 0.07, COL.graphiteHi);
     });
 
     // ---- head (own Graphics, tilts around the neck top) ----

@@ -1,8 +1,8 @@
 // Versioned service worker: network first (a new deploy always wins), cache as offline fallback.
 // Only deletes its OWN old caches (trk-*), never another game's on the same github.io origin.
-const VERSION = 'trk-1.0.1';
+const VERSION = 'trk-1.0.2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'src/main.js', 'src/scene.js', 'src/ui.js', 'src/robot.js', 'src/logic.js',
-  'src/emotion.js', 'src/drive.js', 'src/audio.js', 'src/storage.js', 'src/strings.js',
+  'src/emotion.js', 'src/drive.js', 'src/audio.js', 'src/storage.js', 'src/strings.js', 'src/voice.js', 'assets/voice/manifest.json',
   'vendor/phaser.min.js', 'vendor/touch-controls/touch-controls.js', 'vendor/touch-controls/touch-controls.css',
   'fonts/ChakraPetch-700.woff2', 'fonts/Rubik-var.woff2', 'fonts/JetBrainsMono-500.woff2', 'assets/icon-192.png'];
 

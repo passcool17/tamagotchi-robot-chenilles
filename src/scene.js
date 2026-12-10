@@ -6,7 +6,8 @@ import { createDrive, step as driveStep, DRIVE } from './drive.js';
 import { createRobot, COL } from './robot.js';
 import { loadPet, savePet, loadPrefs, savePrefs } from './storage.js';
 import { createAudio } from './audio.js';
-import { t } from './strings.js';
+import { t, getLang } from './strings.js';
+import { createVoice, RESULT_VOICE, EMOTION_VOICE } from './voice.js';
 
 export const W = 720, H = 880;
 const FLOOR_BACK = 330;
@@ -31,6 +32,8 @@ export class RobotScene extends Phaser.Scene {
     this.state = loadPet(this.storage, Date.now());
     this.prefs = loadPrefs(this.storage);
     this.audio = createAudio({ muted: this.prefs.muted });
+    this.voice = createVoice({ synth: this.audio, lang: getLang() });
+    this.helloDone = false; this.wasDriving = false;
     this.drive = createDrive();
     this.pose = { ...poseOf('neutral') };
     this.phaseL = 0; this.phaseR = 0;
@@ -45,7 +48,7 @@ export class RobotScene extends Phaser.Scene {
       action: (id) => this.doAction(id),
       mood: () => this.cycleMood(),
       mute: () => this.toggleMute(),
-      unlock: () => this.audio.unlock(),
+      unlock: () => this.onGesture(),
     });
     this.ui.setMuted(this.audio.muted);
 
@@ -65,8 +68,11 @@ export class RobotScene extends Phaser.Scene {
       preview: (e) => { this.preview = EMOTIONS.includes(e) ? e : null; return this.preview; },
       goTo: (x, z) => { this.drive.target = { x, z }; },
       audio: () => ({ ready: this.audio.ready, muted: this.audio.muted }),
+      voice: () => this.voice.status(),
+      sayVoice: (k) => this.voice.say(k),
+      visibleX: () => this.visibleX(),
     };
-    this.say('hello', 'happy');
+    this.ui.message(t('hello')); // bubble only: the hello voice waits for the first gesture
     this.setEvent('greet');
     this.refreshUi(true);
   }
@@ -96,16 +102,27 @@ export class RobotScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.25); g.fillRect(0, H - 40, W, 40);
   }
 
+  visibleX() {
+    const disp = this.scale.displaySize, par = this.scale.parentSize;
+    const visW = Math.min(W, par.width * W / Math.max(1, disp.width));
+    const cam = this.cameras.main;
+    const left = cam.scrollX + (W - visW) / 2;
+    return [left, left + visW];
+  }
+
   drawDock(now) {
     const g = this.dockG; g.clear();
     const on = this.state.charging;
-    g.fillStyle(0x0b0f15, 1); g.fillRoundedRect(70, FLOOR_BACK - 70, 70, 76, 10);
-    g.fillStyle(on ? COL.teal : COL.tealLo, on ? 0.6 + 0.4 * Math.sin(now / 300) : 1); g.fillRoundedRect(82, FLOOR_BACK - 58, 46, 10, 4);
-    g.fillStyle(COL.orange, 1); g.fillRect(90, FLOOR_BACK - 36, 30, 6);
+    // v1.0.2: keep the whole dock inside the visible band (it was cut at the left in portrait)
+    const [vl] = this.visibleX();
+    const dx = Math.max(0, vl + 18 - 70);
+    g.fillStyle(0x0b0f15, 1); g.fillRoundedRect(70 + dx, FLOOR_BACK - 70, 70, 76, 10);
+    g.fillStyle(on ? COL.teal : COL.tealLo, on ? 0.6 + 0.4 * Math.sin(now / 300) : 1); g.fillRoundedRect(82 + dx, FLOOR_BACK - 58, 46, 10, 4);
+    g.fillStyle(COL.orange, 1); g.fillRect(90 + dx, FLOOR_BACK - 36, 30, 6);
     if (on) { // cable from the dock to his back
       const rx = screenX(this.drive.x, this.drive.z), ry = groundY(this.drive.z) - 80 * scaleAt(this.drive.z);
-      g.lineStyle(5, 0x0b0f15, 1); g.beginPath(); g.moveTo(105, FLOOR_BACK);
-      for (let i = 1; i <= 12; i++) { const u = i / 12; g.lineTo(105 + (rx - 105) * u, FLOOR_BACK + (ry - FLOOR_BACK) * u + Math.sin(u * Math.PI) * 60); }
+      g.lineStyle(5, 0x0b0f15, 1); g.beginPath(); g.moveTo(105 + dx, FLOOR_BACK);
+      for (let i = 1; i <= 12; i++) { const u = i / 12; g.lineTo(105 + dx + (rx - 105 - dx) * u, FLOOR_BACK + (ry - FLOOR_BACK) * u + Math.sin(u * Math.PI) * 60); }
       g.strokePath();
     }
   }
@@ -125,12 +142,19 @@ export class RobotScene extends Phaser.Scene {
     cam.scrollY += (want - cam.scrollY) * Math.min(1, dt * 6);
   }
 
-  onTap(p) {
+  // First user gesture: audio may start; the hello line plays once.
+  onGesture() {
     this.audio.unlock();
+    this.voice.unlock();
+    if (!this.helloDone) { this.helloDone = true; this.voice.say('hello', 'happy'); }
+  }
+
+  onTap(p) {
+    this.onGesture();
     p = { x: p.worldX, y: p.worldY };
     const S = ROBOT_PX * scaleAt(this.drive.z), rx = screenX(this.drive.x, this.drive.z), ry = groundY(this.drive.z);
     if (Math.abs(p.x - rx) < S * 1.1 && p.y < ry + 10 && p.y > ry - S * 2.2) {
-      this.audio.play('poke'); this.setEvent('poke'); this.say('poke', 'surprised');
+      this.audio.play('poke'); this.setEvent('poke'); this.say('poke', 'surprised', 'surprised');
       return;
     }
     if (p.y > FLOOR_BACK + 20) {
@@ -138,6 +162,7 @@ export class RobotScene extends Phaser.Scene {
       this.drive.target = roomFromScreen(p.x, p.y);
       this.audio.play('tap'); this.setEvent('look');
       this.marker = { x: p.x, y: p.y, at: this.time.now };
+      this.voice.say('curious', 'curious'); // cooldown 6 s in voice.js
     }
   }
 
@@ -145,7 +170,7 @@ export class RobotScene extends Phaser.Scene {
     if (this.time.now - this.lastRefuse < 2500) return;
     this.lastRefuse = this.time.now;
     this.audio.play('refuse'); this.setEvent('refuse');
-    this.say(this.state.charging ? 'refuseCharging' : 'refuseDrive', 'annoyed');
+    this.say(this.state.charging ? 'refuseCharging' : 'refuseDrive', 'annoyed', this.state.charging ? 'sleepy' : 'low_battery');
   }
 
   setEvent(e) {
@@ -153,13 +178,14 @@ export class RobotScene extends Phaser.Scene {
     if (EVENT_GESTURE[e]) { this.gesture = EVENT_GESTURE[e]; this.gestureAt = this.time.now; }
   }
 
-  say(key, style) {
+  // Shows the bubble and speaks: recorded line for `voiceKey` if the manifest lists it, else synth beeps.
+  say(key, style, voiceKey = RESULT_VOICE[key]) {
     this.ui.message(t(key));
-    this.audio.say(style);
+    if (voiceKey) this.voice.say(voiceKey, style); else this.audio.say(style);
   }
 
   doAction(id) {
-    this.audio.unlock();
+    this.onGesture();
     const r = act(this.state, id, Date.now());
     this.state = r.state;
     if (r.event === 'eat') this.spawnProps('nuts');
@@ -173,17 +199,17 @@ export class RobotScene extends Phaser.Scene {
   }
 
   cycleMood() {
-    this.audio.unlock();
+    this.onGesture();
     this.previewIdx = (this.previewIdx + 1) % (EMOTIONS.length + 1);
     this.preview = this.previewIdx < EMOTIONS.length ? EMOTIONS[this.previewIdx] : null;
-    if (this.preview) { this.ui.message(t('moodPreview', { m: t('mood_' + this.preview) })); this.audio.say(this.preview); }
+    if (this.preview) { this.ui.message(t('moodPreview', { m: t('mood_' + this.preview) })); this.voice.say(EMOTION_VOICE[this.preview] || 'curious', this.preview); }
     else { this.previewIdx = -1; this.ui.message(t('moodAuto')); this.audio.play('tap'); }
     this.ui.setMood(this.preview ? t('mood_' + this.preview) : null);
   }
 
   toggleMute() {
-    this.audio.unlock();
     this.audio.setMuted(!this.audio.muted);
+    if (this.audio.muted) this.voice.stop();
     this.prefs.muted = this.audio.muted; savePrefs(this.storage, this.prefs);
     this.ui.setMuted(this.audio.muted);
   }
@@ -251,7 +277,10 @@ export class RobotScene extends Phaser.Scene {
     const prevMode = this.drive.mode;
     this.drive = driveStep(this.drive, stick, dt, { allowed });
     if (this.drive.moved > 0) this.state = spendDrive(this.state, this.drive.moved);
-    if (this.drive.mode === 'bump' && prevMode !== 'bump') this.audio.play('bump');
+    if (this.drive.mode === 'bump' && prevMode !== 'bump') { this.audio.play('bump'); this.voice.say('bump', 'annoyed'); }
+    const drivingNow = this.drive.mode === 'forward' || this.drive.mode === 'reverse' || this.drive.mode === 'turn';
+    if (drivingNow && !this.wasDriving) this.voice.say('drive', 'curious');
+    this.wasDriving = drivingNow;
     this.phaseL += this.drive.vL * LINK_PER_UNIT * dt;
     this.phaseR += this.drive.vR * LINK_PER_UNIT * dt;
     const motion = (Math.abs(this.drive.vL) + Math.abs(this.drive.vR)) / 2 / DRIVE.speed;
