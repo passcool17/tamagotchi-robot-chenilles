@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1016">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Tracky 1.0.0</title>
+  <meta name="description" content="Prends soin de Tracky, un petit robot à chenilles aux yeux jumelles : nourris-le, recharge-le, joue et fais-le rouler. Un jeu PC17.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="preload" href="fonts/ChakraPetch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/Rubik-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="vendor/touch-controls/touch-controls.css">
+  <style>
+    @font-face { font-family: "Rubik"; src: url(fonts/Rubik-var.woff2) format("woff2"); font-weight: 500 700; font-display: swap; }
+    @font-face { font-family: "Chakra Petch"; src: url(fonts/ChakraPetch-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+    @font-face { font-family: "JetBrains Mono"; src: url(fonts/JetBrainsMono-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+    :root {
+      --bg: #0c1016; --panel: #141a22; --panel-hi: #1c242f; --line: #2a3442; --ink: #eef2f6; --dim: #9aa6b4;
+      --orange: #ff8a1f; --orange-hi: #ffb766; --teal: #3ff0d2; --amber: #ffc53d; --red: #ff5a4d;
+      --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+      --r: 14px; --display: "Chakra Petch", Rubik, system-ui, sans-serif; --body: Rubik, system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; overscroll-behavior: none; }
+    body { font: 500 15px/1.3 var(--body); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    #app { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top" "stage" "ctrl";
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    header { grid-area: top; padding: var(--s3) var(--s4) var(--s2); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s3); min-width: 0; }
+    .brand { min-width: 0; }
+    .brand h1 { margin: 0; font: 700 26px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+    .brand h1::before { content: ""; display: inline-block; width: 10px; height: 18px; margin-right: 8px; background: var(--orange); clip-path: polygon(0 0, 100% 50%, 0 100%); vertical-align: 1px; }
+    .tag { margin: 4px 0 0; color: var(--dim); font: 500 12px var(--mono); }
+    .tools { display: flex; align-items: center; gap: var(--s2); }
+    #age { font: 500 12px var(--mono); color: var(--dim); }
+    #lang { color: var(--ink); font: 700 13px var(--display); text-decoration: none; padding: 0 10px; min-height: 44px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; }
+    .icon { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); display: grid; place-items: center; padding: 0; }
+    .icon svg { width: 22px; height: 22px; }
+    #b-mute[data-muted="1"] .on, #b-mute[data-muted="0"] .off { display: none; }
+    .meters { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+    .meter { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 7px 9px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 6px; }
+    .meter svg { width: 18px; height: 18px; }
+    .meter .name { font: 700 12px var(--display); letter-spacing: .03em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .meter .val { font: 500 12px var(--mono); }
+    .meter .track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #0a0e13; overflow: hidden; }
+    .meter .fill { display: block; height: 100%; transform-origin: left; background: var(--c); transition: transform .4s ease; }
+    #m-food { --c: var(--orange); } #m-energy { --c: var(--teal); } #m-fun { --c: #c79bff; }
+    .meter[data-level="low"] { border-color: var(--amber); } .meter[data-level="low"] .fill { background: var(--amber); }
+    .meter[data-level="critical"] { border-color: var(--red); } .meter[data-level="critical"] .fill { background: var(--red); }
+    .meter[data-level="critical"] .val::after { content: " !"; color: var(--red); }
+    #stagewrap { grid-area: stage; position: relative; min-height: 0; overflow: hidden; }
+    #stage { position: absolute; inset: 0; }
+    #stage canvas { display: block; }
+    #say { position: absolute; left: 50%; top: var(--s3); transform: translate(-50%, -6px); width: max-content; max-width: calc(100% - 32px);
+      margin: 0; padding: 9px 14px; border-radius: 14px; background: #eef2f6; color: #10141a; font: 600 15px/1.3 var(--body);
+      opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; text-align: center; box-shadow: 0 6px 18px #0008; }
+    #say.show { opacity: 1; transform: translate(-50%, 0); }
+    #drive { position: absolute; left: var(--s3); bottom: var(--s2); font: 500 12px var(--mono); color: var(--dim); background: #0c1016cc; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; pointer-events: none; }
+    #drive[data-mode="forward"], #drive[data-mode="reverse"], #drive[data-mode="turn"] { color: var(--teal); border-color: #1f5f56; }
+    #drive[data-mode="bump"] { color: var(--amber); }
+    .controls { grid-area: ctrl; display: grid; grid-template-columns: auto 1fr; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4) var(--s4); background: linear-gradient(#0c101600, var(--panel) 30%); }
+    .padwrap { display: grid; justify-items: center; gap: 6px; }
+    .padwrap span { font: 700 12px var(--display); text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+    #pad.joy { position: relative; left: auto; bottom: auto; width: 124px; height: 124px; background: radial-gradient(circle at 50% 40%, #1f2834, #10151c); border: 2px solid #3a4656; box-shadow: inset 0 0 0 10px #0c1016; }
+    #pad.joy::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; background:
+      conic-gradient(from -20deg, #ff8a1f55 0 40deg, transparent 40deg 90deg, #ff8a1f55 90deg 130deg, transparent 130deg 180deg, #ff8a1f55 180deg 220deg, transparent 220deg 270deg, #ff8a1f55 270deg 310deg, transparent 310deg);
+      -webkit-mask: radial-gradient(circle, transparent 52%, #000 53%, #000 62%, transparent 63%); mask: radial-gradient(circle, transparent 52%, #000 53%, #000 62%, transparent 63%); }
+    #pad.joy > i { width: 54px; height: 54px; margin: -27px 0 0 -27px; background: radial-gradient(circle at 40% 35%, #ffb766, #ff8a1f 55%, #b85a10); box-shadow: 0 4px 10px #0009; }
+    .actions { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+    .act { min-width: 0; min-height: 64px; border-radius: var(--r); border: 1px solid var(--line); background: var(--panel-hi); color: var(--ink);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; font: 700 14px var(--display); letter-spacing: .02em; }
+    .act svg { flex: none; width: 26px; height: 26px; }
+    .act .lbl { max-width: 100%; }
+    .act .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .act:active { transform: translateY(1px); background: #243040; }
+    .act[aria-pressed="true"] { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
+    button:focus-visible, a:focus-visible, #pad:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+    #boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); color: var(--orange); font: 700 18px var(--display); z-index: 9; }
+    @media (orientation: landscape) and (max-height: 560px) {
+      #app { grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage top" "stage ctrl"; }
+      header { padding: var(--s2) var(--s3) 0; }
+      .brand h1 { font-size: 20px; } .tag { display: none; }
+      .controls { padding: var(--s2) var(--s3) var(--s3); background: none; gap: var(--s3); }
+      #pad.joy { width: 116px; height: 116px; }
+      .act { min-height: 56px; font-size: 13px; }
+      .meter svg { display: none; } .meter { grid-template-columns: minmax(0, 1fr) auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { #say, .meter .fill { transition: none; } }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand"><h1 data-t="title">Tracky</h1><p class="tag" data-t="tagline">v1.0.0</p></div>
+      <div class="tools">
+        <span id="age"></span>
+        <a id="lang" href="?lang=en">English</a>
+        <button id="b-mute" class="icon" type="button" aria-pressed="false" aria-label="Son">
+          <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+          <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/></svg>
+        </button>
+      </div>
+      <div class="meters">
+        <div class="meter" id="m-food" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="n-food">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7z" fill="#ff8a1f"/><circle cx="12" cy="12" r="3.6" fill="#141a22"/></svg>
+          <span class="name" id="n-food" data-t="food">Bouffe</span><span class="val"></span><span class="track"><span class="fill"></span></span>
+        </div>
+        <div class="meter" id="m-energy" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="n-energy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#3ff0d2"/></svg>
+          <span class="name" id="n-energy" data-t="energy">Énergie</span><span class="val"></span><span class="track"><span class="fill"></span></span>
+        </div>
+        <div class="meter" id="m-fun" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="n-fun">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#c79bff"/><path d="M3.5 10c5 2 12 2 17 0M5 16.5c4.5-1.5 9.5-1.5 14 0" stroke="#141a22" stroke-width="1.6" fill="none"/></svg>
+          <span class="name" id="n-fun" data-t="fun">Plaisir</span><span class="val"></span><span class="track"><span class="fill"></span></span>
+        </div>
+      </div>
+    </header>
+    <section id="stagewrap">
+      <div id="stage"></div>
+      <p id="say" role="status" aria-live="polite"></p>
+      <span id="drive" aria-hidden="true"></span>
+    </section>
+    <section class="controls">
+      <div class="padwrap">
+        <div id="pad" class="joy" role="group" data-t-label="padLabel"><i></i></div>
+        <span data-t="padHint">Conduire</span>
+      </div>
+      <div class="actions">
+        <button class="act" id="b-feed" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7z" fill="#ff8a1f"/><circle cx="12" cy="12" r="3.6" fill="#1c242f"/></svg><span class="lbl" data-t="btnFeed">Nourrir</span></button>
+        <button class="act" id="b-charge" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v5M16 2v5" stroke="#3ff0d2" stroke-width="2.4" stroke-linecap="round"/><path d="M5 7h14v4a7 7 0 0 1-14 0z" fill="#3ff0d2"/><path d="M12 18v4" stroke="#3ff0d2" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lbl" data-t="btnCharge">Recharger</span></button>
+        <button class="act" id="b-play" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#c79bff"/><path d="M3.5 10c5 2 12 2 17 0M5 16.5c4.5-1.5 9.5-1.5 14 0" stroke="#1c242f" stroke-width="1.6" fill="none"/></svg><span class="lbl" data-t="btnPlay">Jouer</span></button>
+        <button class="act" id="b-mood" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5" fill="#434b57"/><circle cx="8" cy="12.5" r="3.2" fill="#3ff0d2"/><circle cx="16" cy="12.5" r="3.2" fill="#3ff0d2"/><path d="M4 5l6 1.5M20 5l-6 1.5" stroke="#ff8a1f" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lbl" data-t="btnMood">Humeur</span></button>
+      </div>
+    </section>
+  </div>
+  <div id="boot" data-t="loading">Démarrage…</div>
+  <noscript><p style="padding:24px">Ce jeu a besoin de JavaScript.</p></noscript>
+  <script src="vendor/phaser.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
