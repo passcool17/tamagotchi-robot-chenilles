@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0c1016">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>Tracky 1.0.3</title>
+  <title>Tracky 1.0.4</title>
   <meta name="description" content="Prends soin de Tracky, un petit robot à chenilles aux yeux jumelles : nourris-le, recharge-le, joue et fais-le rouler. Un jeu PC17.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
@@ -87,13 +87,23 @@
       .act { min-height: 56px; font-size: 13px; }
       .meter svg { display: none; } .meter { grid-template-columns: minmax(0, 1fr) auto; }
     }
+    /* v1.0.4: narrow phones (360 wide): value moves next to the bar, so the gauge name gets the full
+       width beside the icon (was cut: « BOU… ENE… PLAI… »). */
+    @media (max-width: 430px) and (orientation: portrait) {
+      .meters { gap: 6px; }
+      .meter { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon name name" "track track val"; padding: 6px 6px; gap: 4px; }
+      .meter svg { grid-area: icon; width: 16px; height: 16px; }
+      .meter .name { grid-area: name; font-size: 11px; letter-spacing: 0; }
+      .meter .val { grid-area: val; font-size: 11px; }
+      .meter .track { grid-area: track; grid-column: auto; align-self: center; }
+    }
     @media (prefers-reduced-motion: reduce) { #say, .meter .fill { transition: none; } }
   </style>
 </head>
 <body>
   <div id="app">
     <header>
-      <div class="brand"><h1 data-t="title">Tracky</h1><p class="tag" data-t="tagline">v1.0.3</p></div>
+      <div class="brand"><h1 data-t="title">Tracky</h1><p class="tag" data-t="tagline">v1.0.4</p></div>
       <div class="tools">
         <span id="age"></span>
         <a id="lang" href="?lang=en">English</a>

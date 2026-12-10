@@ -52,3 +52,68 @@ test('v1.0.3: manifest lists 19/19 keys per language and every listed mp3 exists
     }
   }
 });
+
+// ---- v1.0.4 priority rules ----
+import { PRIORITY, priorityOf } from '../src/voice.js';
+
+test('v1.0.4 priorities: reaction > drive/bump ambient > needs', () => {
+  assert.ok(PRIORITY.reaction > PRIORITY.ambient && PRIORITY.ambient > PRIORITY.need);
+  for (const k of ['hello', 'eat', 'full', 'play', 'tired', 'charge_start', 'wake', 'charge_full', 'surprised', 'curious', 'happy', 'sad', 'annoyed', 'sleepy']) assert.equal(priorityOf(k), PRIORITY.reaction, k);
+  for (const k of ['drive', 'bump']) assert.equal(priorityOf(k), PRIORITY.ambient, k);
+  for (const k of ['low_battery', 'hungry', 'bored']) assert.equal(priorityOf(k), PRIORITY.need, k);
+});
+
+test('v1.0.4 floor tap: drive (ambient) is skipped while curious (reaction) is playing or loading', () => {
+  const busyCurious = { ...base, speaking: true, currentPriority: PRIORITY.reaction };
+  const d = decide('drive', 1024, busyCurious);
+  assert.equal(d.play, false); assert.equal(d.why, 'lower-priority');
+});
+
+test('v1.0.4 Play refused: need low_battery is deferred while tired (reaction) is playing', () => {
+  const d = decide('low_battery', 1100, { ...base, speaking: true, currentPriority: PRIORITY.reaction });
+  assert.equal(d.play, false); assert.equal(d.defer, true);
+});
+
+test('v1.0.4 need deferred while ambient drive plays; ambient skipped while need plays', () => {
+  assert.equal(decide('hungry', 1100, { ...base, speaking: true, currentPriority: PRIORITY.ambient }).defer, true);
+  assert.equal(decide('drive', 1100, { ...base, speaking: true, currentPriority: PRIORITY.need }).play, true); // reaction/ambient > need: drive may cut a need
+});
+
+test('v1.0.4 equal priority keeps "latest wins"; reaction cuts anything', () => {
+  const d = decide('eat', 1100, { ...base, speaking: true, currentPriority: PRIORITY.reaction });
+  assert.equal(d.play, true); assert.equal(d.interrupt, true);
+  const r = decide('surprised', 1100, { ...base, speaking: true, currentPriority: PRIORITY.need });
+  assert.equal(r.play, true); assert.equal(r.interrupt, true);
+});
+
+test('v1.0.4 refuse-drive uses low_battery key but as a reaction (override)', () => {
+  const d = decide('low_battery', 1100, { ...base, speaking: true, currentPriority: PRIORITY.reaction }, PRIORITY.reaction);
+  assert.equal(d.play, true);
+});
+
+// Engine-level: reservation while loading + deferred need played at the end.
+function fakeSynth() {
+  const ended = [];
+  const ctx = { state: 'running', createBufferSource() { const s = { connect() {}, start() { ended.push(s); }, stop() { s.onended && s.onended(); } }; return s; } };
+  return { muted: false, ctx: () => ctx, voiceBus: () => ({}), setRecordedLevel() {}, say() {}, ended };
+}
+
+test('v1.0.4 engine: channel reserved at admit (before load), deferred need plays after reaction ends', async () => {
+  const { createVoice } = await import('../src/voice.js');
+  const synth = fakeSynth();
+  const v = createVoice({ synth, lang: 'fr', manifestUrl: 'file:///nonexistent/manifest.json' });
+  v.unlock();
+  const a = v.admit('tired');
+  assert.equal(a.play, true);
+  assert.equal(v.status().speaking, true); // reserved while loading
+  const n = v.admit('low_battery', 'sad', { priority: PRIORITY.need });
+  assert.equal(n.defer, true);
+  assert.equal(v.status().deferred, 'low_battery');
+  const dr = v.admit('drive');
+  assert.equal(dr.play, false);
+  await v.play(a); // synth fallback (no manifest) -> ends after 900 ms
+  assert.equal(v.status().currentKey, 'tired');
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(v.status().currentKey, 'low_battery'); // deferred need played
+  assert.equal(v.status().deferred, null);
+});

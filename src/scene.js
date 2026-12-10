@@ -7,7 +7,7 @@ import { createRobot, COL } from './robot.js';
 import { loadPet, savePet, loadPrefs, savePrefs } from './storage.js';
 import { createAudio } from './audio.js';
 import { t, getLang } from './strings.js';
-import { createVoice, RESULT_VOICE, EMOTION_VOICE } from './voice.js';
+import { createVoice, RESULT_VOICE, EMOTION_VOICE, PRIORITY } from './voice.js';
 
 export const W = 720, H = 880;
 const FLOOR_BACK = 330;
@@ -33,7 +33,7 @@ export class RobotScene extends Phaser.Scene {
     this.prefs = loadPrefs(this.storage);
     this.audio = createAudio({ muted: this.prefs.muted });
     this.voice = createVoice({ synth: this.audio, lang: getLang() });
-    this.helloDone = false; this.wasDriving = false;
+    this.helloDone = false; this.wasDriving = false; this.floorTapMove = false;
     this.drive = createDrive();
     this.pose = { ...poseOf('neutral') };
     this.phaseL = 0; this.phaseR = 0;
@@ -162,6 +162,7 @@ export class RobotScene extends Phaser.Scene {
       this.drive.target = roomFromScreen(p.x, p.y);
       this.audio.play('tap'); this.setEvent('look');
       this.marker = { x: p.x, y: p.y, at: this.time.now };
+      this.floorTapMove = true; // v1.0.4: the drive line is skipped for a move started by a floor tap
       this.voice.say('curious', 'curious'); // cooldown 6 s in voice.js
     }
   }
@@ -170,7 +171,7 @@ export class RobotScene extends Phaser.Scene {
     if (this.time.now - this.lastRefuse < 2500) return;
     this.lastRefuse = this.time.now;
     this.audio.play('refuse'); this.setEvent('refuse');
-    this.say(this.state.charging ? 'refuseCharging' : 'refuseDrive', 'annoyed', this.state.charging ? 'sleepy' : 'low_battery');
+    this.say(this.state.charging ? 'refuseCharging' : 'refuseDrive', 'annoyed', this.state.charging ? 'sleepy' : 'low_battery', { priority: PRIORITY.reaction });
   }
 
   setEvent(e) {
@@ -179,9 +180,15 @@ export class RobotScene extends Phaser.Scene {
   }
 
   // Shows the bubble and speaks: recorded line for `voiceKey` if the manifest lists it, else synth beeps.
-  say(key, style, voiceKey = RESULT_VOICE[key]) {
-    this.ui.message(t(key));
-    if (voiceKey) this.voice.say(voiceKey, style); else this.audio.say(style);
+  // Shows the bubble and speaks: recorded line for `voiceKey` if the manifest lists it, else synth beeps.
+  // v1.0.4: opts.priority (needs = PRIORITY.need). A need never cuts a reaction line or its bubble:
+  // it waits (voice + bubble together, via onStart) until that line ends.
+  say(key, style, voiceKey = RESULT_VOICE[key], opts = {}) {
+    const bubble = () => this.ui.message(t(key));
+    if (!voiceKey) { bubble(); this.audio.say(style); return null; }
+    if (opts.priority === PRIORITY.need) return this.voice.say(voiceKey, style, { priority: PRIORITY.need, onStart: bubble });
+    bubble();
+    return this.voice.say(voiceKey, style, opts);
   }
 
   doAction(id) {
@@ -252,8 +259,13 @@ export class RobotScene extends Phaser.Scene {
     if (wasCharging && !this.state.charging) { this.say('chargeFull', 'happy'); this.setEvent('wake'); }
     const need = worstNeed(this.state);
     if (need && now - this.lastNeedTalk > 30000 && !this.state.charging) {
-      this.lastNeedTalk = now;
-      this.say({ food: 'needFood', energy: 'needEnergy', fun: 'needFun' }[need], need === 'energy' ? 'sleepy' : 'sad');
+      const key = { food: 'needFood', energy: 'needEnergy', fun: 'needFun' }[need];
+      const style = need === 'energy' ? 'sleepy' : 'sad';
+      const a = this.voice.admit(RESULT_VOICE[key], style, { priority: PRIORITY.need, onStart: () => this.ui.message(t(key)) });
+      // deferred: not counted, it waits and plays (with its bubble) once the reaction line ends.
+      // Not unlocked yet (before the first gesture) or muted: no need talk, checked again next second.
+      if (a.play || a.defer) this.lastNeedTalk = now;
+      if (a.play) this.voice.play(a);
     }
     if (now - this.lastSave > 5000) this.persist();
     this.refreshUi();
@@ -279,7 +291,11 @@ export class RobotScene extends Phaser.Scene {
     if (this.drive.moved > 0) this.state = spendDrive(this.state, this.drive.moved);
     if (this.drive.mode === 'bump' && prevMode !== 'bump') { this.audio.play('bump'); this.voice.say('bump', 'annoyed'); }
     const drivingNow = this.drive.mode === 'forward' || this.drive.mode === 'reverse' || this.drive.mode === 'turn';
-    if (drivingNow && !this.wasDriving) this.voice.say('drive', 'curious');
+    // drive line only for a move the player asked for (pad / keys / floor tap), not the idle turn back to face you
+    const commanded = Math.hypot(stick.x, stick.y) >= 0.2 || !!this.drive.target;
+    if (drivingNow && !this.wasDriving && !this.floorTapMove && commanded) this.voice.say('drive', 'curious');
+    // the floor-tap flag lives until that move ends (arrived, stopped or pad takes over)
+    if (!drivingNow && !this.drive.target) this.floorTapMove = false;
     this.wasDriving = drivingNow;
     this.phaseL += this.drive.vL * LINK_PER_UNIT * dt;
     this.phaseR += this.drive.vR * LINK_PER_UNIT * dt;
