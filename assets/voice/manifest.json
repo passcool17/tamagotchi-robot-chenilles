@@ -1,4 +1,44 @@
 {
- "fr": [],
- "en": []
+ "fr": [
+  "hello",
+  "happy",
+  "eat",
+  "full",
+  "charge_start",
+  "charge_full",
+  "low_battery",
+  "tired",
+  "play",
+  "bored",
+  "hungry",
+  "surprised",
+  "curious",
+  "sad",
+  "annoyed",
+  "sleepy",
+  "wake",
+  "drive",
+  "bump"
+ ],
+ "en": [
+  "hello",
+  "happy",
+  "eat",
+  "full",
+  "charge_start",
+  "charge_full",
+  "low_battery",
+  "tired",
+  "play",
+  "bored",
+  "hungry",
+  "surprised",
+  "curious",
+  "sad",
+  "annoyed",
+  "sleepy",
+  "wake",
+  "drive",
+  "bump"
+ ]
 }

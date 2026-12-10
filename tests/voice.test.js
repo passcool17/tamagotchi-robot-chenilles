@@ -39,3 +39,16 @@ test('file path assets/voice/<lang>/<key>.mp3; manifest lists only known keys', 
   const m = JSON.parse(readFileSync(new URL('../assets/voice/manifest.json', import.meta.url), 'utf8'));
   for (const lang of ['fr', 'en']) for (const k of m[lang]) assert.ok(VOICE_KEYS.includes(k), k);
 });
+
+test('v1.0.3: manifest lists 19/19 keys per language and every listed mp3 exists and is a real mp3', () => {
+  const m = JSON.parse(readFileSync(new URL('../assets/voice/manifest.json', import.meta.url), 'utf8'));
+  for (const lang of ['fr', 'en']) {
+    assert.deepEqual([...m[lang]].sort(), [...VOICE_KEYS].sort(), lang);
+    for (const k of m[lang]) {
+      const buf = readFileSync(new URL(`../assets/voice/${lang}/${k}.mp3`, import.meta.url));
+      assert.ok(buf.length > 5000, `${lang}/${k} too small`);
+      const id3 = buf.subarray(0, 3).toString('latin1') === 'ID3';
+      assert.ok(id3 || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0), `${lang}/${k} not mp3`);
+    }
+  }
+});

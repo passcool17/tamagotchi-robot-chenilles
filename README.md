@@ -3,6 +3,7 @@
 Petit robot de compagnie à chenilles, **inspiré** des robots à chenilles du cinéma des années 80 mais avec son propre look (coque orange PC17, visière graphite, yeux jumelles turquoise, oreilles radar). Sert à figer le look, les expressions, la voix et les réactions avant l'impression d'un robot de 33 cm (électronique Elon Man v3 : ESP32-S3, OLED, radar LD2410C, MAX98357A + HP 3 W ; 2 servos MG996R 360° pour les chenilles).
 
 - Jouer : https://passcool17.github.io/tamagotchi-robot-chenilles/ (français) · `?lang=en` pour l'anglais
+- Version en ligne : v1.0.3 (voix enregistrées FR/EN branchées, 19 répliques par langue ; bips synthétisés en secours).
 - Moteur : Phaser 3.90.0 (copié dans `vendor/`, pas de CDN), JavaScript modules, aucun build.
 - Pad : module partagé `/workspace/shared/touch-controls/` v1.0.2, copié dans `vendor/touch-controls/`.
 
